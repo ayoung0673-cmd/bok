@@ -90,7 +90,7 @@ fitText();addEventListener('load',fitText);document.addEventListener('visibility
 #give textarea{grid-column:1/-1;resize:none;line-height:1.4}#give ::placeholder{color:#5A6480;opacity:1}#give #say::placeholder{color:#A9AFBC}
 #give input,#give textarea{width:100%;box-sizing:border-box;font:calc(18px*var(--f,1)) 'Gowun Dodum',sans-serif;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:16px;padding:8px 12px;min-height:50px;line-height:1.4}
 #give button{font-size:calc(18px*var(--f,1));padding:8px 14px;border-radius:16px}
-#gm{font:400 calc(21px*var(--f,1))/1.3 'Jua',sans-serif}
+#gm{font:400 calc(21px*var(--f,1))/1.3 'Jua',sans-serif}#gm.ask{font-size:calc(18px*var(--f,1));color:var(--red);background:var(--paper);border-radius:16px;padding:10px 14px}
 #box{position:absolute;inset:0;z-index:2;background:var(--sky);display:flex;flex-direction:column;gap:12px;padding:26px 18px 18px;align-items:center;text-align:center}
 #pic{position:absolute;inset:0;z-index:3;background:var(--ink);color:#fff;display:flex;flex-direction:column;gap:12px;padding:18px;align-items:center;justify-content:center;text-align:center}
 #pic img{min-height:0;flex:0 1 auto;max-width:min(100%,440px);max-height:calc(100% - 150px);border-radius:16px}
@@ -337,6 +337,12 @@ function draw(t){
  c.textAlign='center';c.textBaseline='middle';
  for(const f of fx){c.globalAlpha=Math.min(1,f.l*2);c.font="30px Jua,sans-serif";c.lineWidth=6;c.lineJoin='round';c.strokeStyle='#FFFDF6';c.strokeText(f.s,f.x,f.y);c.fillStyle=f.c;c.fillText(f.s,f.x,f.y);c.globalAlpha=1}
 }
+// 끝날 때 나는 축하 소리: 빠르게 오르는 음, 밝은 화음, 반짝이는 높은 음
+function fanfare(){try{if(!ac)return;ac.resume();const o=ac.createGain(),t0=ac.currentTime+.05;o.gain.value=.9;o.connect(ac.destination);
+ const note=(f,t,d,v,w)=>{const s=ac.createOscillator(),g=ac.createGain();s.type=w;s.frequency.value=f;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(v,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+d);s.connect(g).connect(o);s.start(t0+t);s.stop(t0+t+d+.05)};
+ [523,659,784].forEach((f,i)=>{note(f,i*.12,.22,.16,'triangle');note(f*2,i*.12,.15,.04,'sine')});
+ [523,659,784,1047].forEach(f=>note(f,.4,1.3,.11,'triangle'));note(262,.4,1.2,.12,'sine');
+ [1568,2093,2637,3136].forEach((f,i)=>note(f,.62+i*.09,.5,.045,'sine'))}catch{}}
 function beep(k){try{if(!ac)return;const n={bag:[660],soup:[660,880],env:[784,988,1175],cloud:[170]}[k];
  n.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+i*.07;o.type=k=='cloud'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.08,s);g.gain.exponentialRampToValueAtTime(.001,s+.16);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.17)})}catch{}}
 function spawn(){
@@ -369,7 +375,7 @@ function begin(n){
  try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume()}catch{}
  got={bag:0,soup:0,env:0};$('sc').textContent=0;left=30;next=.3;items=[];fx=[];hurt=joy=0;tx=x;keys={};show('play')}
 // 한 판에 쿠폰 두 개와 덕담 하나
-let first=-1,sent='',round=0,said=null; // first: 처음 연 복주머니, sent: ''·ing·ok·fail
+let first=-1,sent='',round=0,said=null,asked=false; // first: 처음 연 복주머니, sent: ''·ing·ok·fail
 // 쿠폰함: SAVE_URL이 있으면 모든 휴대폰의 쿠폰이 한곳에 모이고, 비어 있으면 이 휴대폰에만 담긴다
 const SAVE_URL='https://script.google.com/macros/s/AKfycbw3qEGTH9i5Er0JzwJXEeNm1DYZjHj-OAO_tCeeatEmz6P5HlORJ62hRDFKzYRlWZjY/exec';
 const SENT=SAVE_URL?'여사님 쿠폰함에 넣었어요!':'이 휴대폰의 쿠폰함에 넣었어요!';
@@ -408,15 +414,15 @@ function drawBox(list){
    l.append(d);const o=g.find(own);
    if(o){const b=el('button','지우기','sub');let sure=0;b.onclick=async()=>{if(!sure){sure=1;b.textContent='정말 지우기';setTimeout(()=>{if(sure==1){sure=0;b.textContent='지우기'}},4000);return}
     if(sure==2)return;sure=2;b.disabled=true;b.textContent='지우는 중';try{await del(o.id);drawBox(list.filter(z=>z.id!==o.id));$('bx').focus({preventScroll:true})}catch{sure=0;b.disabled=false;b.textContent='다시 지우기'}};l.append(b)}$('bl').append(l)}}}
-function deal(){round++;first=-1;sent='';said=null;$('say').value=$('say').placeholder='';seen=[];open=-1;notes=mix([...mix(gran?GRAN:FAM).slice(0,2),mix(gran||Math.random()<.75?NOTES:KIN)[0]])}
-function finish(){items=[];hurt=joy=0;seen=[];open=-1;if(gran!==null)deal();show('end');result()}
+function deal(){round++;asked=false;first=-1;sent='';said=null;$('say').value=$('say').placeholder='';seen=[];open=-1;notes=mix([...mix(gran?GRAN:FAM).slice(0,2),mix(gran||Math.random()<.75?NOTES:KIN)[0]])}
+function finish(){fanfare();items=[];hurt=joy=0;seen=[];open=-1;if(gran!==null)deal();show('end');result()}
 function result(){
  const n=notes[open],more=[got.soup&&`떡국 ${got.soup}그릇`,got.env&&`세뱃돈 ${got.env}봉투`].filter(Boolean).join(', ');
  $('fs').textContent=`모은 복주머니 ${got.bag}개`;$('bs').textContent=more?more+'도 받았어요':'';$('my').hidden=!!n;
  const w=gran===null;$('who').hidden=!w;$('ask').hidden=!!n||w;$('mine').hidden=w||!!n&&!(open===first&&sent=='ok');const mine=!!n&&open===first;if(mine&&!gran&&!$('say').placeholder)$('say').placeholder=$('say').value=told(n);
  $('give').hidden=!mine||gran||sent=='ok';$('gv').disabled=sent=='ing';$('gv').textContent=sent=='ing'?'보내는 중':sent=='fail'?'다시 보내기':'여사님께 드리기';
  $('retry').hidden=!(mine&&gran&&sent=='fail');
- $('gm').textContent=mine?(sent=='ok'?SENT:gran?(sent=='fail'?'쿠폰함에 넣지 못했어요':'쿠폰함에 넣고 있어요'):''):n&&n[3]?'이건 구경만 할 수 있어요':'';$('gm').hidden=!n||!$('gm').textContent;
+ $('gm').className='';$('gm').textContent=mine?(sent=='ok'?SENT:gran?(sent=='fail'?'쿠폰함에 넣지 못했어요':'쿠폰함에 넣고 있어요'):''):n&&n[3]?'이건 구경만 할 수 있어요':'';$('gm').hidden=!n||!$('gm').textContent;
  $('hint').textContent=first<0?(gran?'처음 고른 쿠폰이 쿠폰함에 들어가요.':'처음 고른 쿠폰을 여사님께 보낼 수 있어요.'):'나머지도 열어서 구경해 보세요.';
  $('note').hidden=$('copy').hidden=$('back').hidden=!n;$('again').hidden=w||!!n&&!(open===first&&sent=='ok');$('nx').hidden=!!n||w||lv>1;$('nx').textContent=(lv+2)+'단계 하기';
  [...$('picks').children].forEach((b,i)=>{const o=seen.includes(i);b.classList.toggle('seen',o);b.classList.toggle('mine',i===first);b.lastChild.textContent=o?notes[i][0]:'열어 보기'});
@@ -429,7 +435,7 @@ $('game').addEventListener('pointerdown',mv);$('game').addEventListener('pointer
 addEventListener('keydown',e=>{if(phase=='play'&&/^Arrow(Left|Right)$/.test(e.key)){keys[e.key]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{delete keys[e.key]});addEventListener('blur',()=>{keys={}});
 [...$('lv').children].forEach((b,i)=>{b.onclick=()=>begin(i)});$('nx').onclick=()=>begin(lv+1);$('again').onclick=()=>{gran=null;show('start')};
-$('give').onsubmit=e=>{e.preventDefault();give()};$('retry').onclick=give;
+$('give').onsubmit=e=>{e.preventDefault();if(!$('nm').value.trim()&&!asked){asked=true;$('gm').textContent='누가 보냈는지 이름을 적어 주세요! 그냥 보내려면 한 번 더 누르세요.';$('gm').className='ask';$('gm').hidden=false;$('nm').focus();return}give()};$('retry').onclick=give;
 // 할머니·어머니를 바꾸면 적어 둔 말 속 호칭도 같이 바뀐다
 const tos=[...$('to').querySelectorAll('button')];tos.forEach((b,i)=>b.onclick=()=>{const o=who;who=i?'어머니':'할머니';tos.forEach((t,j)=>t.setAttribute('aria-pressed',j==i));$('say').value=$('say').value.replaceAll(o,who).slice(0,50);$('say').placeholder=told(notes[first])});$('peek').onclick=$('mine').onclick=openBox;$('bx').onclick=()=>{$('box').hidden=true};
 $('yes').onclick=()=>{gran=true;deal();beep('env');result()};$('no').onclick=()=>{gran=false;deal();beep('env');result()};
